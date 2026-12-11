@@ -180,19 +180,32 @@ erfc(10); // ≈ 2.0884876e-45
 
 Returns the [kernel density estimate](https://en.wikipedia.org/wiki/Kernel_density_estimation)
 for the array *sample*, as a function that takes a value *x* and returns the
-estimated density there. Its *bandwidth* property is the bandwidth used. The
-*options* are:
+estimated density there. Its *bandwidth* property is the bandwidth used: a
+number, or an array with one bandwidth per sample value. The *options* are:
 
 * *kernel*: the [kernel](#kernels) function, which defaults to
   `kernels.gaussian`.
-* *bandwidth*: a positive number, or a function that is passed the sample and
-  returns one, such as one of the [bandwidth selectors](#bandwidths). Defaults
-  to `bandwidths.nrd0`, as in R's `density`.
+* *bandwidth*: a positive number, an array with a positive bandwidth for each
+  value in *sample* (an adaptive estimate, in which observation *i* is smoothed
+  with *bandwidth*[*i*]), or a function that is passed the sample and returns
+  either, such as one of the [bandwidth selectors](#bandwidths). Defaults to
+  `bandwidths.nrd0`, as in R's `density`.
+
+With per-observation bandwidths the density is the mixture
+(1/*n*) Σ *kernel*((*x* − *xᵢ*) / *hᵢ*) / *hᵢ*, in which each component
+integrates to 1/*n*, so the total probability mass is 1. Scaling the sample and
+the bandwidths by the same factor gives the same distribution in the new units,
+and each component is normalised on its own, so that even extremely wide
+components keep their mass.
 
 ```javascript
 const density = kde([1, 2, 3, 4, 5], {bandwidth: 1});
 density(3); // ≈ 0.1981731
 density.bandwidth; // 1
+
+const adaptive = kde([1, 2, 3, 4, 5], {bandwidth: [.5, .5, 1, 2, 2]});
+adaptive(3); // ≈ 0.1608420
+adaptive.bandwidth; // [0.5, 0.5, 1, 2, 2]
 ```
 
 <a name="kernels" href="#kernels">#</a> <b>kernels</b>

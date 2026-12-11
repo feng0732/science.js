@@ -4,7 +4,7 @@ export type Vector = ArrayLike<number>;
 export type Matrix = ArrayLike<ArrayLike<number>>;
 export type DistanceFunction = (a: Vector, b: Vector) => number;
 export type KernelFunction = (u: number) => number;
-export type BandwidthFunction = (sample: number[]) => number;
+export type BandwidthFunction = (sample: number[]) => number | number[];
 export type RandomSource = () => number;
 
 /** The version of science, such as "2.0.0". */
@@ -108,10 +108,10 @@ export const bandwidths: {
 
 export interface Density {
   (x: number): number;
-  /** The bandwidth used. */
-  readonly bandwidth: number;
+  /** The bandwidth used: a number, or one bandwidth per sample value. */
+  readonly bandwidth: number | number[];
 }
-export function kde(sample: Vector, options?: {kernel?: KernelFunction; bandwidth?: number | BandwidthFunction}): Density;
+export function kde(sample: Vector, options?: {kernel?: KernelFunction; bandwidth?: number | Vector | BandwidthFunction}): Density;
 
 // Clustering.
 

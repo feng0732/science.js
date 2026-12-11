@@ -1320,14 +1320,29 @@ var science = (() => {
     if (!sample.length) throw new RangeError("sample must not be empty.");
     requireFunction(kernel, "kernel");
     const values = Array.from(sample), n = values.length, h = typeof bandwidth === "function" ? bandwidth(values) : bandwidth;
-    if (!(h > 0 && h < Infinity)) throw new RangeError("Bandwidth must be a positive finite number.");
-    function density(x) {
-      let y = 0;
-      for (let i = 0; i < n; i++) y += kernel((x - values[i]) / h);
-      return y / (h * n);
+    if (typeof h === "number") {
+      let density = function(x) {
+        let y = 0;
+        for (let i = 0; i < n; i++) y += kernel((x - values[i]) / h);
+        return y / (h * n);
+      };
+      if (!(h > 0 && h < Infinity)) throw new RangeError("Bandwidth must be a positive finite number.");
+      density.bandwidth = h;
+      return density;
     }
-    density.bandwidth = h;
-    return density;
+    requireFiniteNumbers(h, "bandwidth");
+    requireSameLength(sample, h);
+    const hs = Array.from(h);
+    for (let i = 0; i < n; i++) {
+      if (!(hs[i] > 0)) throw new RangeError("Each bandwidth must be a positive number.");
+    }
+    function adaptiveDensity(x) {
+      let y = 0;
+      for (let i = 0; i < n; i++) y += kernel((x - values[i]) / hs[i]) / hs[i];
+      return y / n;
+    }
+    adaptiveDensity.bandwidth = hs.slice();
+    return adaptiveDensity;
   }
 
   // src/stats/kmeans.js

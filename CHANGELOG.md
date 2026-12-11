@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+* `kde` accepts an array with a positive bandwidth for each observation (or a
+  bandwidth function returning one) for adaptive kernel density estimation, in
+  which each observation is smoothed with its own bandwidth. The mixture keeps
+  a total probability mass of 1, even for extremely wide components.
+
 ## 2.0.0
 
 Science.js 2.0 is a redesign. The API is now a set of plain functions that take
