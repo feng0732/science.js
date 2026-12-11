@@ -1490,10 +1490,11 @@ var science = (() => {
       if (weights[i] > 0) points.push(i);
     }
     if (!points.length) throw new RangeError("At least one weight must be positive.");
-    if (n <= 2) return Array.from(y, (v, i) => weights[i] > 0 ? v : y[points[0]]);
-    const bandwidthInPoints = Math.floor(bandwidth * n);
+    const m = points.length;
+    if (m <= 2) return Array.from(y, (v, i) => weights[i] > 0 ? v : y[points[0]]);
+    const bandwidthInPoints = Math.floor(bandwidth * m);
     if (bandwidthInPoints < 2) throw new RangeError("bandwidth is too small for the number of points.");
-    const m = points.length, q = Math.min(bandwidthInPoints, m), res = new Array(n).fill(0), residuals = new Array(n).fill(0), robustnessWeights = new Array(n).fill(1), xTolerance = accuracy * Math.min(x[n - 1] - x[0], Number.MAX_VALUE), yTolerance = accuracy * mean(Array.from(y, Math.abs)), w = new Float64Array(m);
+    const q = bandwidthInPoints, res = new Array(n).fill(0), residuals = new Array(n).fill(0), robustnessWeights = new Array(n).fill(1), xTolerance = accuracy * Math.min(x[points[m - 1]] - x[points[0]], Number.MAX_VALUE), yTolerance = accuracy * meanAbsY(y, points), w = new Float64Array(m);
     function localFit(lo, hi, xi, h, local, robust) {
       let sumWeights = 0, sumX = 0, sumY = 0;
       for (let k = lo; k <= hi; k++) {
@@ -1553,6 +1554,11 @@ var science = (() => {
   function tricube(x) {
     const t = 1 - x * x * x;
     return t * t * t;
+  }
+  function meanAbsY(y, points) {
+    let sum = 0;
+    for (const p of points) sum += Math.abs(y[p]);
+    return sum / points.length;
   }
   return __toCommonJS(index_exports);
 })();

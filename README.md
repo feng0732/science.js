@@ -244,9 +244,11 @@ timestamps. The *options* are:
 
 * *bandwidth*: the fraction of the points used for each local regression, which
   must be greater than 0 and at most 1, and defaults to 0.3. Lower values follow
-  the data more closely; higher values give a smoother curve. With three or more
-  points, floor(*bandwidth* × *n*) must be at least 2: for example, the default
-  bandwidth needs at least 7 points.
+  the data more closely; higher values give a smoother curve. Points with a
+  weight of 0 do not take part in the regressions, so the fraction is of the
+  points with a positive weight; floor(*bandwidth* × the number of weighted
+  points) must be at least 2. For example, the default bandwidth needs at least
+  7 weighted points.
 * *robustnessIterations*: the number of iterations after the initial fit that
   reduce the weight of points with large residuals, making the curve less
   sensitive to outliers. Must be a non-negative integer, and defaults to 2; use 0
@@ -257,9 +259,10 @@ timestamps. The *options* are:
   median residual falls below *accuracy* × the mean absolute y value, so the
   results do not depend on the units of x and y.
 * *weights*: an array with a non-negative weight for each point, scaling its
-  influence. Points with a weight of 0 have no influence, but are still given a
-  smoothed value from their neighbours. At least one weight must be positive.
-  Defaults to all 1.
+  influence. Points with a weight of 0 have no influence and take no part in the
+  fits, but are still given a smoothed value interpolated from their weighted
+  neighbours; inserting or removing them never changes the smoothed values at
+  the other points. At least one weight must be positive. Defaults to all 1.
 
 ```javascript
 loess([1, 2, 3, 4, 5], [2, 4, 6, 8, 10], {bandwidth: 0.6}); // [2, 4, 6, 8, 10]

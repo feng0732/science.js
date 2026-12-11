@@ -21,7 +21,7 @@ test("loess does not modify its inputs", () => {
   const x = [1, 2, 3, 4, 5, 6, 7],
         y = [3, 1, 4, 1, 5, 9, 2],
         weights = [1, 1, 0, 1, 1, 1, 1];
-  loess(x, y, {weights});
+  loess(x, y, {bandwidth: .8, weights});
   assert.deepEqual(x, [1, 2, 3, 4, 5, 6, 7]);
   assert.deepEqual(y, [3, 1, 4, 1, 5, 9, 2]);
   assert.deepEqual(weights, [1, 1, 0, 1, 1, 1, 1]);
@@ -81,7 +81,7 @@ test("loess falls back to y when robustness weights empty a window", () => {
 });
 
 test("loess fits zero-weight points from their neighbours", () => {
-  const res = loess([0, 1, 2, 3, 4], [100, -50, 4, 6, 8], {bandwidth: .6, robustnessIterations: 0, weights: [0, 0, 1, 1, 1]});
+  const res = loess([0, 1, 2, 3, 4], [100, -50, 4, 6, 8], {bandwidth: 1, robustnessIterations: 0, weights: [0, 0, 1, 1, 1]});
   assert.inDelta(res, [0, 2, 4, 6, 8], 1e-9);
 });
 
@@ -91,6 +91,126 @@ test("loess fits from the nearest weighted points after leading zero weights", (
         y = x.map((v, i) => masked(i) ? 1000 : 2 * v + 1),
         weights = x.map((v, i) => masked(i) ? 0 : 1);
   assert.inDelta(loess(x, y, {bandwidth: .3, robustnessIterations: 0, weights}), x.map((v) => 2 * v + 1), 1e-9);
+});
+
+// Inserts zero-weight points into a weighted fit and maps each original point
+// to its position in the expanded arrays.
+function insertZeroWeightPoints(x, y, weights, random) {
+  const x2 = [],
+        y2 = [],
+        weights2 = [],
+        index = [];
+  for (let i = 0; i < x.length; i++) {
+    index[i] = x2.length;
+    x2.push(x[i]);
+    y2.push(y[i]);
+    weights2.push(weights[i]);
+    if (i < x.length - 1) {
+      // One or two zero-weight points between each pair of originals, possibly
+      // tied with an original x.
+      const extra = 1 + Math.floor(random() * 2);
+      for (let k = 0; k < extra; k++) {
+        const tied = random() < .2;
+        x2.push(tied ? x[i] : x[i] + random() * (x[i + 1] - x[i]));
+        y2.push((random() - .5) * 1e6);
+        weights2.push(0);
+      }
+    }
+  }
+  // Sort the expanded points while keeping the mapping to the originals.
+  const order = x2.map((_, i) => i).sort((a, b) => x2[a] - x2[b]);
+  return {
+    x: order.map((i) => x2[i]),
+    y: order.map((i) => y2[i]),
+    weights: order.map((i) => weights2[i]),
+    index: index.map((i) => order.indexOf(i))
+  };
+}
+
+test("loess zero-weight points do not change the fits at the weighted points", () => {
+  const random = seededRandom(7);
+  for (let t = 0; t < 500; t++) {
+    const n = 3 + Math.floor(random() * 25),
+          x = [],
+          y = [],
+          weights = [];
+    let v = random() * 10;
+    for (let i = 0; i < n; i++) {
+      x[i] = v;
+      y[i] = Math.sin(v) + (random() - .5) * 2;
+      weights[i] = .2 + random();
+      v += .5 + random() * 2;
+    }
+    const expanded = insertZeroWeightPoints(x, y, weights, random);
+    // The bandwidth is a fraction of the n weighted points, so choose values
+    // that give at least two points in each window.
+    const bandwidths = [.6, 1].filter((b) => Math.floor(b * n) >= 2);
+    if (n >= 7) bandwidths.unshift(.3);
+    for (const robustnessIterations of [0, 2]) {
+      for (const bandwidth of bandwidths) {
+        const options = {bandwidth, robustnessIterations},
+              base = loess(x, y, {...options, weights}),
+              withZeros = loess(expanded.x, expanded.y, {...options, weights: expanded.weights});
+        assert.isTrue(withZeros.every(Number.isFinite), `non-finite result for input ${t}`);
+        for (let i = 0; i < n; i++) {
+          assert.inDelta(withZeros[expanded.index[i]], base[i], 1e-9,
+            `weighted fit changed for input ${t}, point ${i}`);
+        }
+      }
+    }
+  }
+});
+
+test("loess zero-weight points do not change the robust fits at weighted points", () => {
+  // Outliers must be down-weighted identically whether or not zero-weight
+  // points are present.
+  const random = seededRandom(11);
+  const n = 40,
+        x = Array.from({length: n}, (_, i) => i),
+        y = x.map((v) => v + (random() - .5));
+  y[7] = 100;
+  y[25] = -100;
+  const weights = x.map(() => 1);
+  const expanded = insertZeroWeightPoints(x, y, weights, random);
+  for (const robustnessIterations of [1, 2, 3, 4]) {
+    const options = {bandwidth: .4, robustnessIterations},
+          base = loess(x, y, options),
+          withZeros = loess(expanded.x, expanded.y, {...options, weights: expanded.weights});
+    for (let i = 0; i < n; i++) {
+      assert.inDelta(withZeros[expanded.index[i]], base[i], 1e-9,
+        `robust fit changed at point ${i}`);
+    }
+  }
+});
+
+test("loess zero-weight points are interpolated without taking part in the fit", () => {
+  // The weighted points keep the linear fit, and the zero-weight points take
+  // finite values from the surrounding weighted points.
+  const x = [0, 1, 2, 3, 4, 5, 6],
+        y = [0, 1000, 2, 1000, 4, 1000, 6],
+        weights = [1, 0, 1, 0, 1, 0, 1];
+  const res = loess(x, y, {bandwidth: 1, robustnessIterations: 0, weights});
+  assert.isTrue(res.every(Number.isFinite));
+  assert.inDelta(res.filter((_, i) => weights[i] > 0), [0, 2, 4, 6], 1e-9);
+  // The junk values never enter the fit: interpolated values stay on the line.
+  assert.inDelta(res[1], 1, 1e-9);
+  assert.inDelta(res[3], 3, 1e-9);
+  assert.inDelta(res[5], 5, 1e-9);
+});
+
+test("loess fits at weighted points are unchanged by zero-weight points beyond the x range", () => {
+  // Zero-weight points can extend the x range; the accuracy tolerance must not
+  // let them change the weighted fits.
+  const x = [1, 2, 3, 4, 5, 6, 7],
+        y = [2.1, 4.8, 5.5, 8.9, 9.2, 13.1, 12.5],
+        weights = [1, 1, 1, 1, 1, 1, 1];
+  const x2 = [-100, ...x, 100],
+        y2 = [1e9, ...y, -1e9],
+        weights2 = [0, ...weights, 0],
+        base = loess(x, y, {bandwidth: .6, robustnessIterations: 2}),
+        withZeros = loess(x2, y2, {bandwidth: .6, robustnessIterations: 2, weights: weights2});
+  for (let i = 0; i < x.length; i++) assert.inDelta(withZeros[i + 1], base[i], 1e-9);
+  assert.isTrue(withZeros.every(Number.isFinite));
 });
 
 test("loess keeps the window centred after a gap in x", () => {
@@ -131,8 +251,11 @@ test("loess never returns NaN for valid input", () => {
       v += 1e-9 + random() * (random() < .2 ? 1e-6 : 1);
     }
     weights[Math.floor(random() * n)] = 1;
+    // The bandwidth is a fraction of the points that take part in the fits,
+    // i.e. those with a positive weight.
+    const positiveWeights = weights.filter((weight) => weight > 0).length;
     const options = {
-      bandwidth: Math.min(1, (2 + Math.floor(random() * n)) / n),
+      bandwidth: Math.min(1, (2 + Math.floor(random() * positiveWeights)) / positiveWeights),
       robustnessIterations: Math.floor(random() * 4),
       weights: random() < .5 ? weights : undefined
     };

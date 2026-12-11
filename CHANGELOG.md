@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+* **loess** no longer lets zero-weight points change the smoothed values at the
+  other points. The bandwidth, the accuracy tolerances and the robustness
+  iterations now count only points with a positive weight, so inserting or
+  removing a zero-weight point leaves every weighted-point fit unchanged (to
+  floating-point precision), including the robust fits in the presence of
+  outliers. Zero-weight points are still interpolated from their weighted
+  neighbours. As a consequence, the minimum bandwidth is measured against the
+  number of weighted points: floor(*bandwidth* × the number of weighted points)
+  must be at least 2.
+
 ## 2.0.0
 
 Science.js 2.0 is a redesign. The API is now a set of plain functions that take

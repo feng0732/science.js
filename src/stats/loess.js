@@ -1,4 +1,4 @@
-import { mean, median } from "./summary.js";
+import { median } from "./summary.js";
 import { checkOptions, requireFiniteNumbers, requireSameLength } from "../validate.js";
 
 // LOESS smoothing. Based on org.apache.commons.math.analysis.interpolation.
@@ -34,22 +34,28 @@ export function loess(x, y, options) {
   }
   if (!points.length) throw new RangeError("At least one weight must be positive.");
 
-  // With one or two points there is nothing to smooth, but a zero-weight point
-  // still takes its value from the other point.
-  if (n <= 2) return Array.from(y, (v, i) => weights[i] > 0 ? v : y[points[0]]);
+  const m = points.length;
 
-  const bandwidthInPoints = Math.floor(bandwidth * n);
+  // With one or two weighted points there is nothing to smooth, but a
+  // zero-weight point still takes its value from the other point.
+  if (m <= 2) return Array.from(y, (v, i) => weights[i] > 0 ? v : y[points[0]]);
+
+  // The bandwidth counts only the points that take part in the fits, so that
+  // inserting a zero-weight point cannot change the neighbourhood of the
+  // weighted points.
+  const bandwidthInPoints = Math.floor(bandwidth * m);
   if (bandwidthInPoints < 2) throw new RangeError("bandwidth is too small for the number of points.");
 
-  const m = points.length,
-        q = Math.min(bandwidthInPoints, m),
+  const q = bandwidthInPoints,
         res = new Array(n).fill(0),
         residuals = new Array(n).fill(0),
         robustnessWeights = new Array(n).fill(1),
         // accuracy is relative to the range of x and the mean magnitude of y,
         // as in R's lowess, so that the results do not depend on their units.
-        xTolerance = accuracy * Math.min(x[n - 1] - x[0], Number.MAX_VALUE),
-        yTolerance = accuracy * mean(Array.from(y, Math.abs)),
+        // Zero-weight points take no part in the fits, so they are excluded
+        // here as well: their x and y values must not influence a weighted fit.
+        xTolerance = accuracy * Math.min(x[points[m - 1]] - x[points[0]], Number.MAX_VALUE),
+        yTolerance = accuracy * meanAbsY(y, points),
         // The combined weight of each point in the current window.
         w = new Float64Array(m);
 
@@ -152,4 +158,13 @@ export function loess(x, y, options) {
 function tricube(x) {
   const t = 1 - x * x * x;
   return t * t * t;
+}
+
+// The mean absolute y value of the points that take part in the fits.
+// Zero-weight points are absent from points, so their values cannot change the
+// accuracy tolerance and thereby influence a weighted fit.
+function meanAbsY(y, points) {
+  let sum = 0;
+  for (const p of points) sum += Math.abs(y[p]);
+  return sum / points.length;
 }
