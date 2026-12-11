@@ -124,6 +124,77 @@ test("hcluster and kmeans reject distances that are not finite", () => {
   assert.throws(() => kmeans([[0, 0], [1, 1]], {k: 2, distance: () => NaN}), error);
 });
 
+test("hcluster frequencies match the expanded observations", () => {
+  const random = seededRandom(7),
+        distinct = Array.from({length: 30}, () => [random(), random()]),
+        frequencies = distinct.map(() => 1 + Math.floor(random() * 100)),
+        expanded = [];
+  for (let i = 0; i < distinct.length; i++) {
+    for (let j = 0; j < frequencies[i]; j++) expanded.push(distinct[i]);
+  }
+  for (const linkage of ["single", "complete", "average"]) {
+    const compressed = hcluster(distinct, {linkage, frequencies}),
+          full = hcluster(expanded, {linkage});
+    assert.equal(compressed.size, expanded.length);
+    // The zero-height merges of identical observations are collapsed away.
+    assert.inDelta(heights(compressed), heights(full).filter(h => h > 0), 1e-10, linkage);
+    assert.inDelta(compressed.centroid, full.centroid, 1e-10, linkage);
+    // Every cluster's centroid is the mean of its observations, and its size
+    // their total frequency.
+    (function walk(node) {
+      if (!node.left) return;
+      const leaves = [];
+      (function collect({left, right, index}) {
+        if (left) collect(left), collect(right);
+        else leaves.push(index);
+      })(node);
+      const size = leaves.reduce((sum, i) => sum + frequencies[i], 0),
+            centroid = [0, 0];
+      for (const i of leaves) {
+        centroid[0] += frequencies[i] * distinct[i][0] / size;
+        centroid[1] += frequencies[i] * distinct[i][1] / size;
+      }
+      assert.equal(node.size, size);
+      assert.inDelta(node.centroid, centroid, 1e-10, linkage);
+      walk(node.left);
+      walk(node.right);
+    })(compressed);
+  }
+});
+
+test("hcluster heights do not change when the frequencies are scaled", () => {
+  const random = seededRandom(8),
+        distinct = Array.from({length: 40}, () => [random(), random()]),
+        frequencies = distinct.map(() => 1 + Math.floor(random() * 50));
+  for (const linkage of ["single", "complete", "average"]) {
+    const unscaled = heights(hcluster(distinct, {linkage, frequencies}));
+    for (const factor of [1e-3, 7, 1000]) {
+      const scaled = heights(hcluster(distinct, {linkage, frequencies: frequencies.map(f => f * factor)}));
+      assert.inDelta(scaled, unscaled, 1e-10, `${linkage} × ${factor}`);
+    }
+  }
+});
+
+test("hcluster frequencies save space for many repeated observations", () => {
+  const distinct = [[0], [1], [10], [11], [500]],
+        frequencies = [400000, 300000, 200000, 99999, 1],
+        root = hcluster(distinct, {linkage: "average", frequencies});
+  // A million observations take the space of the five distinct vectors.
+  assert.equal(root.size, 1000000);
+  assert.inDelta(root.centroid, [(300000 * 1 + 200000 * 10 + 99999 * 11 + 1 * 500) / 1000000], 1e-10);
+  assert.inDelta(heights(root), heights(hcluster(distinct, {linkage: "average", frequencies: frequencies.map(f => f / 1000)})), 1e-10);
+});
+
+test("hcluster validates frequencies", () => {
+  assert.throws(() => hcluster([[1], [2]], {frequencies: [1]}), {name: "RangeError", message: "frequencies and vectors must have the same length."});
+  assert.throws(() => hcluster([[1], [2]], {frequencies: [1, 0]}), {name: "RangeError", message: "frequencies must be positive."});
+  assert.throws(() => hcluster([[1], [2]], {frequencies: [1, -2]}), {name: "RangeError", message: "frequencies must be positive."});
+  assert.throws(() => hcluster([[1], [2]], {frequencies: [1, NaN]}), {name: "TypeError", message: "frequencies must contain only finite numbers."});
+  assert.throws(() => hcluster([[1], [2]], {frequencies: [1, Infinity]}), {name: "TypeError", message: "frequencies must contain only finite numbers."});
+  assert.throws(() => hcluster([[1], [2]], {frequencies: 5}), {name: "TypeError", message: "frequencies must be an array."});
+  assert.deepEqual(hcluster([[7, 8]], {frequencies: [5]}), {left: null, right: null, height: 0, size: 5, depth: 0, index: 0, centroid: [7, 8]});
+});
+
 test("hcluster depth is the height of the node in merges", () => {
   const root = hcluster([[0], [1], [10], [11]]);
   assert.equal(root.size, 4);

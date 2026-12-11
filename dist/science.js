@@ -94,6 +94,15 @@ var science = (() => {
     if (rows !== columns) throw new RangeError(`${name} must be square.`);
     return rows;
   }
+  function requireFrequencies(frequencies, n) {
+    requireArray(frequencies, "frequencies");
+    if (frequencies.length !== n) throw new RangeError("frequencies and vectors must have the same length.");
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(frequencies[i])) throw new TypeError("frequencies must contain only finite numbers.");
+      if (frequencies[i] <= 0) throw new RangeError("frequencies must be positive.");
+    }
+    return frequencies;
+  }
   function checkOptions(options, keys, name) {
     if (options === void 0) return {};
     if (options === null || typeof options !== "object" || Array.isArray(options)) {
@@ -1398,15 +1407,16 @@ var science = (() => {
 
   // src/stats/hcluster.js
   function hcluster(vectors, options) {
-    const { linkage = "single", distance = distances.euclidean } = checkOptions(options, ["linkage", "distance"], "hcluster");
+    const { linkage = "single", distance = distances.euclidean, frequencies } = checkOptions(options, ["linkage", "distance", "frequencies"], "hcluster");
     if (linkage !== "single" && linkage !== "complete" && linkage !== "average") {
       throw new RangeError(`Unknown linkage: ${linkage}`);
     }
     requireFunction(distance, "distance");
     const [n, numeric] = requireRows(vectors, "vectors");
+    const sizes = frequencies === void 0 ? null : requireFrequencies(frequencies, n);
     const clusters = [], distMatrix = [], dMin = [];
     for (let i = 0; i < n; i++) {
-      clusters[i] = { left: null, right: null, height: 0, size: 1, depth: 0, index: i, centroid: numeric ? Array.from(vectors[i]) : null };
+      clusters[i] = { left: null, right: null, height: 0, size: sizes ? sizes[i] : 1, depth: 0, index: i, centroid: numeric ? Array.from(vectors[i]) : null };
     }
     if (n === 1) return clusters[0];
     for (let i = 0; i < n; i++) {

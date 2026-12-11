@@ -310,13 +310,21 @@ The *options* are:
 * *distance*: the [distance](#distances) function between vectors, which
   defaults to `distances.euclidean`. It must be symmetric, and every distance
   must be finite.
+* *frequencies*: the number of times each vector occurs, as positive finite
+  numbers, defaulting to 1 for every vector. When the observations contain
+  many copies of the same vector, passing each distinct vector once with its
+  frequency gives the same non-zero merge heights and the same size-weighted
+  centroids as passing every occurrence, while using space and time
+  proportional to the number of distinct vectors. Scaling all the frequencies
+  by the same factor does not change the merge heights.
 
 Returns the root of the binary tree of clusters (a single leaf if there is only
 one vector). Each node has these properties:
 
 * *left* and *right*: the two merged clusters, or null for a leaf.
 * *height*: the linkage distance between *left* and *right*, or 0 for a leaf.
-* *size*: the number of vectors in the cluster.
+* *size*: the number of vectors in the cluster, or the sum of their
+  *frequencies*.
 * *depth*: the height of the node in merges: 0 for a leaf, otherwise 1 more
   than the larger depth of its children.
 * *index*: for a leaf, the index of its vector in *vectors*. Merged clusters are

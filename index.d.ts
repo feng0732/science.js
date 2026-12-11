@@ -136,7 +136,7 @@ export interface ClusterNode {
   right: ClusterNode | null;
   /** The linkage distance between the children, or 0 for a leaf. */
   height: number;
-  /** The number of vectors in the cluster. */
+  /** The number of vectors in the cluster, or the sum of their frequencies. */
   size: number;
   /** The height of the node above the leaves, in merges. */
   depth: number;
@@ -148,10 +148,14 @@ export interface ClusterNode {
 /**
  * Clusters vectors of any values that the distance function accepts, such as
  * booleans with distances.jaccard. The distance function must be symmetric.
+ * With the frequencies option, each vector stands for that many identical
+ * observations, giving the same non-zero merge heights and size-weighted
+ * centroids as clustering every occurrence.
  */
 export function hcluster<T = number>(vectors: ArrayLike<ArrayLike<T>>, options?: {
   linkage?: "single" | "complete" | "average";
   distance?: (a: ArrayLike<T>, b: ArrayLike<T>) => number;
+  frequencies?: ArrayLike<number>;
 }): ClusterNode;
 
 // Smoothing.

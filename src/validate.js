@@ -41,6 +41,19 @@ export function requireSquareMatrix(m, name) {
   return rows;
 }
 
+// Requires an array of n positive finite frequencies, one per row, returning
+// it. Non-finite values are a type error, non-positive ones a range error, as
+// elsewhere.
+export function requireFrequencies(frequencies, n) {
+  requireArray(frequencies, "frequencies");
+  if (frequencies.length !== n) throw new RangeError("frequencies and vectors must have the same length.");
+  for (let i = 0; i < n; i++) {
+    if (!Number.isFinite(frequencies[i])) throw new TypeError("frequencies must contain only finite numbers.");
+    if (frequencies[i] <= 0) throw new RangeError("frequencies must be positive.");
+  }
+  return frequencies;
+}
+
 // Requires options to be undefined or an object with only the given keys, so
 // that misspelt options and positional arguments are not silently ignored.
 // Returns the options, or an empty object.

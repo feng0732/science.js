@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+* **hcluster accepts frequencies.** With many repeated observations, pass each
+  distinct vector once together with its occurrence count:
+  `hcluster(vectors, {linkage: "average", frequencies})` gives the same
+  non-zero merge heights and size-weighted centroids as clustering every
+  occurrence, in space proportional to the number of distinct vectors. Every
+  node's `size` is the total frequency of its vectors.
+
 ## 2.0.0
 
 Science.js 2.0 is a redesign. The API is now a set of plain functions that take

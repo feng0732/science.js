@@ -1,10 +1,13 @@
 import { distances } from "./distances.js";
-import { checkOptions, finiteDistance, requireRows, requireFunction } from "../validate.js";
+import { checkOptions, finiteDistance, requireRows, requireFunction, requireFrequencies } from "../validate.js";
 
 // Agglomerative hierarchical clustering. Returns the root of the binary tree
-// of merged clusters.
+// of merged clusters. With the frequencies option, each vector stands for
+// that many identical observations, so clustering the distinct vectors gives
+// the same non-zero merge heights and size-weighted centroids as clustering
+// every occurrence, in space proportional to the number of distinct vectors.
 export function hcluster(vectors, options) {
-  const {linkage = "single", distance = distances.euclidean} = checkOptions(options, ["linkage", "distance"], "hcluster");
+  const {linkage = "single", distance = distances.euclidean, frequencies} = checkOptions(options, ["linkage", "distance", "frequencies"], "hcluster");
   if (linkage !== "single" && linkage !== "complete" && linkage !== "average") {
     throw new RangeError(`Unknown linkage: ${linkage}`);
   }
@@ -12,14 +15,16 @@ export function hcluster(vectors, options) {
   // Vectors can contain any values that the distance function accepts, but
   // centroids are only computed for vectors of numbers.
   const [n, numeric] = requireRows(vectors, "vectors");
+  const sizes = frequencies === undefined ? null : requireFrequencies(frequencies, n);
 
   // Leaves are numbered 0 to n - 1 in input order, and merged clusters n, n + 1,
-  // ... in the order they are created.
+  // ... in the order they are created. A cluster's size is the total frequency
+  // of its vectors, which is 1 each unless frequencies are given.
   const clusters = [],
         distMatrix = [],
         dMin = [];
   for (let i = 0; i < n; i++) {
-    clusters[i] = {left: null, right: null, height: 0, size: 1, depth: 0, index: i, centroid: numeric ? Array.from(vectors[i]) : null};
+    clusters[i] = {left: null, right: null, height: 0, size: sizes ? sizes[i] : 1, depth: 0, index: i, centroid: numeric ? Array.from(vectors[i]) : null};
   }
   if (n === 1) return clusters[0];
 
